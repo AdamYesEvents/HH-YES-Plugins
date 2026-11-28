@@ -4,30 +4,33 @@
  * text is changed; the values HireHop computes are never touched. More tweaks
  * will be added here over time.
  *
- * Version: 0.1.0
+ * Version: 0.1.1
  *
  * Current tweaks:
  *   Supplying tab (items widget) footer:
- *     - Weight total shown in tonnes instead of kg (e.g. "3,479 kg" -> "3.48 t").
- *       2 dp, thousands-separated, trailing zeros dropped ("2,000 kg" -> "2 t").
- *       The footer total re-renders as HireHop recomputes, so this is re-applied
- *       idempotently by polling (converted "N t" text no longer matches "kg").
+ *     - Weight total shown as kg plus tonnes, e.g. "3,479 kg" -> "3,479KG (3.48t)".
+ *       Keeps HireHop's own kg figure (thousands-separated) with uppercase "KG"
+ *       and no space, then the tonnes in parens at 2 dp with trailing zeros
+ *       dropped ("2,000 kg" -> "2,000KG (2t)"). The footer re-renders as HireHop
+ *       recomputes, so this is re-applied idempotently by polling (the "KG (…t)"
+ *       output no longer matches the bare "N kg" pattern).
  */
 (function () {
-  // "<number> kg" -> "<tonnes> t", or null if it isn't a kg figure.
-  function kgToTonnes(txt) {
+  // "<number> kg" -> "<number>KG (<tonnes>t)", or null if it isn't a kg figure.
+  function formatWeight(txt) {
     var m = txt.match(/^\s*([\d.,]+)\s*kg\s*$/i);
     if (!m) return null;
     var kg = parseFloat(m[1].replace(/,/g, ""));
     if (isNaN(kg)) return null;
-    return (kg / 1000).toLocaleString("en-GB", { maximumFractionDigits: 2 }) + " t";
+    var t = (kg / 1000).toLocaleString("en-GB", { maximumFractionDigits: 2 });
+    return m[1] + "KG (" + t + "t)";
   }
 
   // self-check (silent unless broken)
-  console.assert(kgToTonnes("3,479 kg") === "3.48 t", "3,479 kg -> 3.48 t");
-  console.assert(kgToTonnes("1,250 kg") === "1.25 t", "1,250 kg -> 1.25 t");
-  console.assert(kgToTonnes("2,000 kg") === "2 t",    "2,000 kg -> 2 t");
-  console.assert(kgToTonnes("already 3.48 t") === null, "non-kg left alone");
+  console.assert(formatWeight("3,479 kg") === "3,479KG (3.48t)", "3,479 kg");
+  console.assert(formatWeight("1,250 kg") === "1,250KG (1.25t)", "1,250 kg");
+  console.assert(formatWeight("2,000 kg") === "2,000KG (2t)",    "2,000 kg");
+  console.assert(formatWeight("3,479KG (3.48t)") === null, "already-formatted left alone");
 
   // The footer total is a bare <span> preceded by a "Weight :" text node inside
   // the Supplying tab (.custom_itemsFrame). That text-node label is unique to the
@@ -41,7 +44,7 @@
   function scan() {
     document.querySelectorAll(".custom_itemsFrame td > span").forEach(function (span) {
       if (!isWeightTotal(span)) return;
-      var t = kgToTonnes(span.textContent);
+      var t = formatWeight(span.textContent);
       if (t !== null) span.textContent = t;
     });
   }
