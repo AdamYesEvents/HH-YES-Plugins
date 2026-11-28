@@ -4,33 +4,33 @@
  * text is changed; the values HireHop computes are never touched. More tweaks
  * will be added here over time.
  *
- * Version: 0.1.1
+ * Version: 0.1.2
  *
  * Current tweaks:
  *   Supplying tab (items widget) footer:
- *     - Weight total shown as kg plus tonnes, e.g. "3,479 kg" -> "3,479KG (3.48t)".
- *       Keeps HireHop's own kg figure (thousands-separated) with uppercase "KG"
- *       and no space, then the tonnes in parens at 2 dp with trailing zeros
- *       dropped ("2,000 kg" -> "2,000KG (2t)"). The footer re-renders as HireHop
- *       recomputes, so this is re-applied idempotently by polling (the "KG (…t)"
- *       output no longer matches the bare "N kg" pattern).
+ *     - Weight total shown as kg plus tonnes, e.g. "3,479 kg" -> "3,479 kg (3.48t)".
+ *       Keeps HireHop's own kg text exactly as rendered (separators, spacing,
+ *       lowercase "kg"), then appends the tonnes in parens at 2 dp with trailing
+ *       zeros dropped ("2,000 kg" -> "2,000 kg (2t)"). The footer re-renders as
+ *       HireHop recomputes, so this is re-applied idempotently by polling (the
+ *       "kg (…t)" output no longer matches the bare "N kg" pattern).
  */
 (function () {
-  // "<number> kg" -> "<number>KG (<tonnes>t)", or null if it isn't a kg figure.
+  // "<number> kg" -> "<number> kg (<tonnes>t)", or null if it isn't a kg figure.
   function formatWeight(txt) {
     var m = txt.match(/^\s*([\d.,]+)\s*kg\s*$/i);
     if (!m) return null;
     var kg = parseFloat(m[1].replace(/,/g, ""));
     if (isNaN(kg)) return null;
     var t = (kg / 1000).toLocaleString("en-GB", { maximumFractionDigits: 2 });
-    return m[1] + "KG (" + t + "t)";
+    return txt.trim() + " (" + t + "t)";
   }
 
   // self-check (silent unless broken)
-  console.assert(formatWeight("3,479 kg") === "3,479KG (3.48t)", "3,479 kg");
-  console.assert(formatWeight("1,250 kg") === "1,250KG (1.25t)", "1,250 kg");
-  console.assert(formatWeight("2,000 kg") === "2,000KG (2t)",    "2,000 kg");
-  console.assert(formatWeight("3,479KG (3.48t)") === null, "already-formatted left alone");
+  console.assert(formatWeight("3,479 kg") === "3,479 kg (3.48t)", "3,479 kg");
+  console.assert(formatWeight("1,250 kg") === "1,250 kg (1.25t)", "1,250 kg");
+  console.assert(formatWeight("2,000 kg") === "2,000 kg (2t)",    "2,000 kg");
+  console.assert(formatWeight("3,479 kg (3.48t)") === null, "already-formatted left alone");
 
   // The footer total is a bare <span> preceded by a "Weight :" text node inside
   // the Supplying tab (.custom_itemsFrame). That text-node label is unique to the
